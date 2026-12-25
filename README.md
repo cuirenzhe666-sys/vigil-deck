@@ -8,6 +8,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Runtime Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-blue)](package.json)
 [![Version](https://img.shields.io/badge/version-v0.2.1-7c3aed)](package.json)
+[![Live Demo](https://img.shields.io/badge/demo-online-22c55e)](https://cuirenzhe666-sys.github.io/vigil-deck/)
 
 ![VigilDeck 审批收件箱与代码 Diff 审查](docs/screenshot.png)
 
@@ -33,6 +34,8 @@ git clone https://github.com/cuirenzhe666-sys/vigil-deck.git && cd vigil-deck
 node server.mjs                 # 打开 http://127.0.0.1:3789 ，先看内置交互演示
 node scripts/install-hooks.mjs  # 接入你真实终端里的 Claude Code（自动备份、可卸载）
 ```
+
+**不想装任何东西？** 直接打开在线演示：<https://cuirenzhe666-sys.github.io/vigil-deck/>（纯前端 + 内置模拟数据，不连接本机，点几下就能看懂它能做什么）。
 
 零第三方运行时依赖 · Node.js 18+ 即跑 · MIT 协议 · 100% 本地回环。**如果它帮你少切了几十次终端窗口，点个 Star 就是最好的催更。**
 
