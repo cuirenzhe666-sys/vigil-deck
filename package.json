@@ -1,0 +1,28 @@
+{
+  "name": "vigil-deck",
+  "version": "0.2.1",
+  "description": "Mission control & approval inbox for parallel Claude Code / Codex agents — local-first, zero-dependency, token burn-guard included.",
+  "private": false,
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node server.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "hooks:uninstall": "node scripts/install-hooks.mjs --uninstall",
+    "sync": "node scripts/sync-web-shared.mjs",
+    "test": "node --test"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "ai-agents",
+    "multi-agent",
+    "claude-code-hooks",
+    "developer-tools",
+    "monitoring",
+    "approval-workflow"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

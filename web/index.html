@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VigilDeck · AI 值更台 — 多智能体审批与代码审查工作台</title>
+  <meta name="description" content="VigilDeck（AI 值更台）是面向 Claude Code 与 Codex 的多智能体审批收件箱、代码 Diff 审查与防 Token 烧穿工作台。支持 AI Agent 并行会话监控、双向审批 Hook、代码审查与上下文告警。">
+  <meta name="keywords" content="Claude Code, Codex, AI Agent, 多智能体, 代码审查, Diff, Hook, Token, 审批收件箱">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%236e7ff3'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='white' stroke-width='2'/%3E%3Cpath d='M16 16L23 9' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="dark">
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-radar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 12l6.4-6.4"/>
+    </symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+    </symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>
+    </symbol>
+    <symbol id="i-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+    </symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 13h6"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M18 6L6 18M6 6l12 12"/>
+    </symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="4 17 10 11 4 5"/><path d="M12 19h8"/>
+    </symbol>
+    <symbol id="i-focus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>
+    </symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M9 5v14M15 5v14"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+      <polygon points="7 4 20 12 7 20 7 4"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2-9.4L23 10"/>
+    </symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 1.5-4.5 2.5-6 .5 2 1.5 3 2.5 3-.5-3 .5-6 1-9z"/>
+    </symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>
+    </symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 8.5v7M18 8.5c0 4-5 3-8 5"/>
+    </symbol>
+    <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.6 1c0 2-2.8 2.5-2.8 4M12 17h.01"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="i-columns" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/>
+    </symbol>
+    <symbol id="i-diff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v6M9 6h6M12 15v6M9 18h6M4 10h6M5 7v6M14 12h6"/>
+    </symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+    </symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    </symbol>
+    <symbol id="i-message" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>
+    </symbol>
+  </svg>
+
+  <aside class="sidebar" aria-label="全局导航">
+    <div class="brand">
+      <div class="brand-mark"><svg class="brand-icon" aria-hidden="true"><use href="#i-radar"/></svg></div>
+      <div class="brand-copy">
+        <div class="brand-name">VigilDeck <span class="ver-pill">v0.2.1</span></div>
+        <div class="brand-sub">AI 值更台</div>
+      </div>
+    </div>
+
+    <nav class="side-nav" aria-label="主导航">
+      <div class="nav-group-label">工作台</div>
+      <button class="nav-item active" data-view="inbox" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span class="nav-label">审批收件箱</span><span id="navInboxCount" class="nav-count warn">3</span>
+      </button>
+      <button class="nav-item" data-view="board" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg><span class="nav-label">任务看板</span>
+      </button>
+      <button class="nav-item" data-view="fleet" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><span class="nav-label">会话监控</span><span id="navFleetCount" class="nav-count">6</span>
+      </button>
+      <button class="nav-item" data-view="changes" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-diff"/></svg><span class="nav-label">代码审查</span><span id="navChangesCount" class="nav-count">2</span>
+      </button>
+
+      <div class="nav-group-label shortcut-group-label">快捷操作</div>
+      <div class="side-shortcuts">
+        <div class="shortcut-line"><span>新建任务</span><kbd>N</kbd></div>
+        <div class="shortcut-line"><span>命令面板</span><kbd>Ctrl K</kbd></div>
+        <div class="shortcut-line"><span>批准 / 拒绝</span><span><kbd>A</kbd> <kbd>D</kbd></span></div>
+      </div>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="mode-card">
+        <div class="mode-card-title"><span>运行模式</span><span class="local-tag">LOCAL</span></div>
+        <div class="mode-switch" role="tablist" aria-label="运行模式">
+          <button id="modeSimBtn" class="mode-btn active" type="button">演示模式</button>
+          <button id="modeLiveBtn" class="mode-btn" type="button">实时监控</button>
+        </div>
+        <div id="connStatus" class="conn-pill"><span class="conn-dot"></span><span id="connText">模拟引擎运行中</span></div>
+      </div>
+      <div class="side-tools">
+        <button id="notifyBtn" class="tool-btn" type="button" title="桌面通知" aria-label="桌面通知"><svg class="icon"><use href="#i-bell"/></svg></button>
+        <button id="soundBtn" class="tool-btn enabled" type="button" title="提示音效" aria-label="提示音效"><svg class="icon"><use id="soundIconUse" href="#i-sound"/></svg></button>
+        <button id="themeBtn" class="tool-btn" type="button" title="切换主题 (T)" aria-label="切换深浅色主题"><svg class="icon"><use id="themeIconUse" href="#i-sun"/></svg></button>
+        <button id="helpBtn" class="tool-btn" type="button" title="快捷键与帮助 (?)" aria-label="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-shell">
+    <header class="topbar">
+      <div class="view-heading">
+        <h1 id="viewTitle">审批收件箱</h1>
+        <p id="viewSubtitle">集中处理 Agent 的权限请求、代码改动与关键决策，只在需要你的时刻打断。</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="cmdkBtn" class="cmdk-trigger" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <span>搜索或执行命令…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <button id="newTaskBtn" class="btn btn-primary new-task-btn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+          <span>新建 Agent 任务</span>
+          <kbd>N</kbd>
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div id="liveBanner" class="live-banner hidden">
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+        <div id="liveBannerText">未检测到本地 VigilDeck 服务，请确认 node server.mjs 已启动。</div>
+        <button id="liveRetryBtn" type="button" class="btn btn-sm btn-secondary">重试连接</button>
+        <button id="liveBackSimBtn" type="button" class="btn btn-sm btn-ghost">返回演示模式</button>
+      </div>
+
+      <section id="view-inbox" class="view" aria-label="审批收件箱">
+        <div class="inbox-workspace">
+          <aside class="queue-panel panel" aria-label="待办队列">
+            <div class="queue-head">
+              <div><h2>待我处理</h2><p>按优先级与等待时长排序</p></div>
+              <button id="approveAllBtn" type="button" class="btn btn-sm btn-soft-approve">
+                <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>全部批准
+              </button>
+            </div>
+            <div id="reviewQueueList" class="review-queue-list">
+              <div class="q-item active" data-qsid="s-checkout" role="button" tabindex="0">
+                <div class="q-top"><span class="q-kind q-kind-code"><svg class="icon"><use href="#i-diff"/></svg>代码修改</span><span class="q-wait"><svg class="icon"><use href="#i-clock"/></svg>等待 <span data-q-timer="0">38s</span></span></div>
+                <div class="q-title-row"><strong class="q-label">checkout-web</strong><span class="q-harness">Claude</span></div>
+                <div class="q-summary">Edit src/refund/service.ts：为退款接口增加幂等键参数与订单校验</div>
+              </div>
+              <div class="q-item" data-qsid="s-infra" role="button" tabindex="0">
+                <div class="q-top"><span class="q-kind q-kind-bash"><svg class="icon"><use href="#i-terminal"/></svg>命令权限</span><span class="q-wait"><svg class="icon"><use href="#i-clock"/></svg>等待 <span data-q-timer="0">19s</span></span></div>
+                <div class="q-title-row"><strong class="q-label">infra-terraform</strong><span class="q-harness">Claude</span></div>
+                <div class="q-summary">$ terraform apply tfplan -auto-approve</div>
+              </div>
+              <div class="q-item" data-qsid="s-docs" role="button" tabindex="0">
+                <div class="q-top"><span class="q-kind q-kind-question"><svg class="icon"><use href="#i-help"/></svg>提问</span><span class="q-wait"><svg class="icon"><use href="#i-clock"/></svg>等待 <span data-q-timer="0">12s</span></span></div>
+                <div class="q-title-row"><strong class="q-label">docs-site</strong><span class="q-harness">Claude</span></div>
+                <div class="q-summary">示例代码风格统一用 TypeScript 还是 JavaScript？</div>
+              </div>
+            </div>
+            <div class="queue-foot"><span><kbd>J</kbd><kbd>K</kbd> 选择</span><span><kbd>A</kbd> 批准 · <kbd>D</kbd> 拒绝</span></div>
+          </aside>
+
+          <div id="reviewPane" class="review-pane-host">
+            <section class="review-card">
+              <header class="review-head">
+                <div class="review-breadcrumb mono"><svg class="icon"><use href="#i-folder"/></svg><span>~/code/checkout-web</span></div>
+                <div class="review-title-row">
+                  <div class="review-title-left">
+                    <h2>checkout-web</h2>
+                    <span class="branch-pill mono"><svg class="icon"><use href="#i-branch"/></svg>feat/refund-idem</span>
+                    <span class="harness-tag">Claude Code</span>
+                    <span class="badge waiting"><span class="b-dot"></span>等你批准</span>
+                  </div>
+                  <div class="review-timer"><svg class="icon"><use href="#i-clock"/></svg><span>等待 <b>38s</b></span></div>
+                </div>
+              </header>
+              <div class="review-body">
+                <div class="review-section-head"><div class="section-eyebrow"><svg class="icon"><use href="#i-zap"/></svg>审批请求详情</div><span class="tool-chip mono">Edit</span></div>
+                <div class="diff-file-card">
+                  <div class="diff-file-head">
+                    <div class="diff-file-name"><svg class="icon"><use href="#i-file"/></svg><span class="mono"><span class="path-dir">src/refund/</span><span class="path-base">service.ts</span></span></div>
+                    <div class="diff-file-stats"><span class="diff-add-pill">+7</span><span class="diff-del-pill">-1</span></div>
+                  </div>
+                  <div class="diff-block">
+                    <div class="dl dl-ctx"><span class="dl-sign"> </span><span class="dl-text">export async function refund(orderId: string) {</span></div>
+                    <div class="dl dl-del"><span class="dl-sign">-</span><span class="dl-text">  return stripe.refunds.create({ payment_intent: order.piId });</span></div>
+                    <div class="dl dl-add"><span class="dl-sign">+</span><span class="dl-text">  return stripe.refunds.create(</span></div>
+                    <div class="dl dl-add"><span class="dl-sign">+</span><span class="dl-text">    { payment_intent: order.piId },</span></div>
+                    <div class="dl dl-add"><span class="dl-sign">+</span><span class="dl-text">    { idempotencyKey: `${orderId}:${key}` }</span></div>
+                    <div class="dl dl-add"><span class="dl-sign">+</span><span class="dl-text">  );</span></div>
+                    <div class="dl dl-ctx"><span class="dl-sign"> </span><span class="dl-text">}</span></div>
+                  </div>
+                </div>
+                <div class="context-quote">
+                  <div class="quote-label"><svg class="icon"><use href="#i-message"/></svg><span>原始任务指令</span><span class="quote-model mono">sonnet</span></div>
+                  <blockquote>给退款接口加上幂等校验，补充单元测试</blockquote>
+                  <div class="quote-meta mono"><svg class="icon"><use href="#i-terminal"/></svg><span>~/code/checkout-web</span></div>
+                </div>
+              </div>
+              <footer class="review-actions">
+                <input id="rejectReasonInput" class="reject-reason-input" type="text" placeholder="拒绝理由（可选，会作为反馈发给 Agent）…">
+                <div class="review-btn-row">
+                  <button data-ract="approve" data-sid="s-checkout" class="btn btn-approve">批准放行 <kbd>A</kbd></button>
+                  <button data-ract="deny" data-sid="s-checkout" class="btn btn-deny">拒绝 <kbd>D</kbd></button>
+                  <button data-ract="focus" data-sid="s-checkout" type="button" class="btn btn-ghost"><svg class="icon"><use href="#i-focus"/></svg>去终端窗口</button>
+                </div>
+                <div class="review-foot-hint"><span>演示模式：点击批准可立即观察模拟会话继续执行</span><span class="review-kbd-hint"><kbd>J</kbd><kbd>K</kbd> 切换</span></div>
+              </footer>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-board" class="view hidden" aria-label="任务看板">
+        <div class="view-toolbar panel">
+          <label class="search-box board-search">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <input id="boardSearchInput" type="search" placeholder="按项目、分支或命令搜索卡片…" autocomplete="off">
+          </label>
+          <div class="toolbar-right">
+            <span class="toolbar-hint">点击卡片查看详情 · 支持键盘流转</span>
+            <button id="boardNewTaskBtn" type="button" class="btn btn-primary"><svg class="icon"><use href="#i-plus"/></svg>新建任务</button>
+          </div>
+        </div>
+        <div id="boardColumns" class="board-columns-host">
+          <div class="kanban-board">
+            <section class="kb-col kb-col-waiting">
+              <header class="kb-col-head"><span class="kb-col-dot"></span><h3>待我处理</h3><span class="kb-count">2</span></header>
+              <div class="kb-list">
+                <article class="kb-card" data-card-sid="s-checkout">
+                  <div class="kb-top"><strong class="kb-title">checkout-web</strong><span class="badge waiting"><span class="b-dot"></span>等你批准</span></div>
+                  <div class="kb-submeta"><span class="harness-tag">Claude Code</span><span class="kb-branch mono"><svg class="icon"><use href="#i-branch"/></svg>feat/refund-idem</span></div>
+                  <div class="kb-action mono">Edit src/refund/service.ts</div>
+                  <div class="kb-meta"><span>2 处文件修改</span><span>38s</span></div>
+                  <div class="kb-actions"><button type="button" class="kb-btn kb-approve" data-ract="approve" data-sid="s-checkout">批准</button><button type="button" class="kb-btn kb-deny" data-ract="deny" data-sid="s-checkout">拒绝</button></div>
+                </article>
+              </div>
+            </section>
+            <section class="kb-col kb-col-working">
+              <header class="kb-col-head"><span class="kb-col-dot"></span><h3>执行中</h3><span class="kb-count">2</span></header>
+              <div class="kb-list">
+                <article class="kb-card" data-card-sid="s-payment">
+                  <div class="kb-top"><strong class="kb-title">payment-api</strong><span class="badge working"><span class="b-dot"></span>执行中</span></div>
+                  <div class="kb-submeta"><span class="harness-tag">Claude Code</span><span class="kb-branch mono"><svg class="icon"><use href="#i-branch"/></svg>fix/webhook-timeout</span></div>
+                  <div class="kb-action mono">pnpm test -- webhook</div>
+                  <div class="kb-meta"><span>3 处文件修改</span><span>1m 12s</span></div>
+                  <div class="kb-actions"><button type="button" class="kb-btn" data-ract="focus" data-sid="s-payment">去终端</button><button type="button" class="kb-btn" data-ract="diff" data-sid="s-payment">看 Diff</button></div>
+                </article>
+              </div>
+            </section>
+            <section class="kb-col kb-col-done">
+              <header class="kb-col-head"><span class="kb-col-dot"></span><h3>待验收</h3><span class="kb-count">1</span></header>
+              <div class="kb-list"><div class="kb-empty">任务完成后在此等待验收</div></div>
+            </section>
+            <section class="kb-col kb-col-idle">
+              <header class="kb-col-head"><span class="kb-col-dot"></span><h3>空闲待命</h3><span class="kb-count">1</span></header>
+              <div class="kb-list">
+                <article class="kb-card" data-card-sid="s-rust">
+                  <div class="kb-top"><strong class="kb-title">rust-cli</strong><span class="badge idle"><span class="b-dot"></span>空闲</span></div>
+                  <div class="kb-submeta"><span class="harness-tag codex">Codex</span><span class="kb-branch mono"><svg class="icon"><use href="#i-branch"/></svg>perf/zero-copy</span></div>
+                  <div class="kb-action mono">会话已连接，等待新指令</div>
+                  <div class="kb-meta"><span>上下文 6%</span><span>59s</span></div>
+                  <div class="kb-actions"><button type="button" class="kb-btn" data-ract="focus" data-sid="s-rust">去终端</button></div>
+                </article>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-fleet" class="view hidden" aria-label="会话监控">
+        <div class="kpi-row">
+          <div id="kpiNeedsCard" class="kpi-card kpi-attention alert">
+            <div class="kpi-label"><svg class="icon"><use href="#i-inbox"/></svg>待你处理</div>
+            <div class="kpi-value"><span id="kpiNeeds">3</span><span class="kpi-unit">项请求</span></div>
+            <div class="kpi-sub" id="kpiNeedsSub">最长已等待 38s · 按 J/K 快速定位</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><svg class="icon accent-info"><use href="#i-layers"/></svg>活跃会话</div>
+            <div class="kpi-value"><span id="kpiActive">2</span><span class="kpi-unit" id="kpiTotalAgents">/ 6</span></div>
+            <div class="kpi-sub" id="kpiActiveSub">1 个空闲待命 · 2 个正在执行</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><svg class="icon accent-ok"><use href="#i-check"/></svg>本轮完成</div>
+            <div class="kpi-value"><span id="kpiDone">0</span><span class="kpi-unit">个交付</span></div>
+            <div class="kpi-sub" id="kpiDoneSub">本轮交付待你验收</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><svg class="icon accent-brand"><use href="#i-zap"/></svg>Token 估算消耗</div>
+            <div class="kpi-value" id="kpiTokens">48.2k</div>
+            <div class="kpi-sub" id="kpiTokensSub">累计工具调用 24 次（估算值）</div>
+          </div>
+        </div>
+
+        <div id="simControls" class="sim-controls">
+          <div class="sim-label"><span class="sim-dot"></span>演示场景控制</div>
+          <button id="pauseBtn" type="button" class="sim-btn"><svg class="icon"><use id="pauseIconUse" href="#i-pause"/></svg><span id="pauseText">暂停模拟</span></button>
+          <span class="sim-sep"></span>
+          <button id="simSurgeBtn" type="button" class="sim-btn warn"><svg class="icon"><use href="#i-bell"/></svg>注入审批潮</button>
+          <button id="simStormBtn" type="button" class="sim-btn danger"><svg class="icon"><use href="#i-flame"/></svg>注入重试风暴</button>
+          <button id="simContextBtn" type="button" class="sim-btn"><svg class="icon"><use href="#i-zap"/></svg>上下文告急</button>
+          <button id="simDoneBtn" type="button" class="sim-btn ok"><svg class="icon"><use href="#i-check"/></svg>全部完成</button>
+          <button id="simResetBtn" type="button" class="sim-btn subtle" title="重置演示数据"><svg class="icon"><use href="#i-refresh"/></svg>重置</button>
+        </div>
+
+        <div class="fleet-toolbar">
+          <div id="filterPills" class="filter-pills">
+            <button class="filter-pill active" data-filter="all" type="button">全部</button>
+            <button class="filter-pill" data-filter="waiting" type="button">等你批准</button>
+            <button class="filter-pill" data-filter="working" type="button">执行中</button>
+            <button class="filter-pill" data-filter="stuck" type="button">疑似卡死</button>
+            <button class="filter-pill" data-filter="done" type="button">本轮完成</button>
+            <button class="filter-pill" data-filter="idle" type="button">空闲</button>
+          </div>
+          <label class="search-box">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <input id="searchInput" type="search" placeholder="搜索项目、分支或命令…" autocomplete="off">
+          </label>
+        </div>
+
+        <div id="fleetGrid" class="fleet-grid">
+          <article class="session-card" data-status="waiting" data-card-sid="s-checkout">
+            <div class="sc-head"><div class="sc-title-wrap"><div class="sc-name">checkout-web</div><span class="harness-tag">Claude Code</span></div><span class="badge waiting"><span class="b-dot"></span>等你批准</span></div>
+            <div class="sc-meta"><span class="sc-branch mono"><svg class="icon"><use href="#i-branch"/></svg>feat/refund-idem</span><span class="sc-since">等待 38s</span></div>
+            <div class="cmd-box"><svg class="icon"><use href="#i-terminal"/></svg><span class="cmd-text mono">Edit src/refund/service.ts</span></div>
+            <div class="ctx-block"><div class="ctx-labels"><span>Token <b>18.4k</b></span><span>上下文 <b>42%</b></span></div><div class="ctx-track"><div class="ctx-fill" style="width:42%"></div></div></div>
+            <div class="sc-prompt"><b>指令</b> · 给退款接口加上幂等校验，补充单元测试</div>
+          </article>
+          <article class="session-card" data-status="working" data-card-sid="s-payment">
+            <div class="sc-head"><div class="sc-title-wrap"><div class="sc-name">payment-api</div><span class="harness-tag">Claude Code</span></div><span class="badge working"><span class="b-dot"></span>执行中</span></div>
+            <div class="sc-meta"><span class="sc-branch mono"><svg class="icon"><use href="#i-branch"/></svg>fix/webhook-timeout</span><span class="sc-since">运行 2m 10s</span></div>
+            <div class="cmd-box"><svg class="icon"><use href="#i-terminal"/></svg><span class="cmd-text mono">pnpm test -- webhook</span><span class="caret"></span></div>
+            <div class="ctx-block"><div class="ctx-labels"><span>Token <b>31.2k</b></span><span>上下文 <b>68%</b></span></div><div class="ctx-track"><div class="ctx-fill" style="width:68%"></div></div></div>
+            <div class="sc-prompt"><b>指令</b> · 排查支付回调偶发超时，把重试改成指数退避</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="view-changes" class="view hidden" aria-label="代码审查">
+        <div class="changes-bar panel">
+          <div class="changes-selects">
+            <label class="compact-field"><span>会话</span><select id="changesSessionSelect"><option value="s-payment">payment-api（fix/webhook-timeout）</option><option value="s-checkout">checkout-web（feat/refund-idem）</option></select></label>
+            <label class="compact-field"><span>来源</span><select id="changesSource"><option value="session">会话内代码编辑</option><option value="git">实时 Git Diff</option></select></label>
+            <button id="changesRefreshBtn" type="button" class="btn btn-secondary"><svg class="icon"><use href="#i-refresh"/></svg>刷新</button>
+          </div>
+          <div class="changes-meta">
+            <span id="changesStats" class="changes-stats">2 个文件 · +14 -6</span>
+            <span class="meta-divider"></span>
+            <span id="changesWorkdirLabel" class="mono">~/code/payment-api</span>
+          </div>
+        </div>
+
+        <div class="changes-workspace">
+          <aside class="changes-files-panel">
+            <div class="files-panel-head"><span>变更文件</span><kbd>Diff</kbd></div>
+            <div id="changesFileList" class="changes-file-list">
+              <button type="button" class="file-item active" data-cfile="0">
+                <span class="file-status st-M">M</span><span class="file-path mono"><span class="path-dir">src/payments/</span><span class="path-base">retry.ts</span></span><span class="file-stats"><span class="fa">+6</span> <span class="fr">-4</span></span>
+              </button>
+              <button type="button" class="file-item" data-cfile="1">
+                <span class="file-status st-M">M</span><span class="file-path mono"><span class="path-dir">src/payments/</span><span class="path-base">config.ts</span></span><span class="file-stats"><span class="fa">+2</span> <span class="fr">-1</span></span>
+              </button>
+            </div>
+          </aside>
+          <div id="changesDiffPane" class="changes-diff-pane">
+            <div class="changes-diff">
+              <div class="diff-pane-head"><div class="diff-pane-path mono"><svg class="icon"><use href="#i-file"/></svg><span><span class="path-dir">src/payments/</span><span class="path-base">retry.ts</span></span><em>修改文件</em></div><div class="diff-file-stats"><span class="diff-add-pill">+6</span><span class="diff-del-pill">-4</span></div></div>
+              <div class="diff-pane-body">
+                <div class="diff-block">
+                  <div class="dl dl-meta"><span class="dl-sign">@@</span><span class="dl-text">@@ -1,4 +1,5 @@ export async function sendWithRetry(payload) {</span></div>
+                  <div class="dl dl-del"><span class="dl-sign">-</span><span class="dl-text">  for (let i = 0; i &lt; 3; i++) {</span></div>
+                  <div class="dl dl-del"><span class="dl-sign">-</span><span class="dl-text">    await sleep(500);</span></div>
+                  <div class="dl dl-add"><span class="dl-sign">+</span><span class="dl-text">  for (let attempt = 0; attempt &lt; maxRetries; attempt++) {</span></div>
+                  <div class="dl dl-add"><span class="dl-sign">+</span><span class="dl-text">    const backoffMs = baseDelayMs * Math.pow(2, attempt) + jitter();</span></div>
+                  <div class="dl dl-add"><span class="dl-sign">+</span><span class="dl-text">    await sleep(Math.min(backoffMs, maxDelayMs));</span></div>
+                  <div class="dl dl-ctx"><span class="dl-sign"> </span><span class="dl-text">    await sendWebhook(payload);</span></div>
+                  <div class="dl dl-ctx"><span class="dl-sign"> </span><span class="dl-text">  }</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="feedback-bar panel">
+          <div class="feedback-label"><svg class="icon"><use href="#i-message"/></svg><div><strong>把修改意见发给 Agent</strong><span>审查结论会直接作为下一轮修改指令</span></div></div>
+          <input id="feedbackInput" type="text" placeholder="例如：退避上限建议收紧到 8 秒，并为 jitter 加上单测…" autocomplete="off">
+          <button id="feedbackSendBtn" type="button" class="btn btn-primary"><svg class="icon"><use href="#i-send"/></svg>发送修改意见</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="drawer" class="drawer hidden" aria-label="会话详情"></aside>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <div id="taskModal" class="modal-backdrop hidden">
+    <div class="modal modal-task" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+      <div class="modal-head">
+        <div><h2 id="taskModalTitle">新建 Agent 任务</h2><p>选择运行环境与工作目录，派发一条独立的编码任务</p></div>
+        <button id="taskModalCloseBtn" type="button" class="icon-btn" aria-label="关闭新建任务弹窗"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label class="field-label" for="taskHarness">运行 Harness</label>
+          <select id="taskHarness">
+            <option value="claude-code">Claude Code</option>
+            <option value="codex">Codex CLI</option>
+            <option value="custom">自定义命令</option>
+          </select>
+        </div>
+        <div id="taskCustomWrap" class="field hidden">
+          <label class="field-label" for="taskCustomCmd">自定义启动命令</label>
+          <input id="taskCustomCmd" type="text" placeholder="例如：claude --dangerously-skip-permissions">
+        </div>
+        <div class="field">
+          <label class="field-label" for="taskCwd">工作目录 <span class="label-hint">Agent 的 cwd</span></label>
+          <input id="taskCwd" class="mono-input" type="text" placeholder="例如 D:/projects/my-app 或 ~/code/app">
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="taskLabel">任务标签 <span class="label-hint">可选</span></label>
+            <input id="taskLabel" type="text" placeholder="留空自动从目录取名">
+          </div>
+          <div class="field">
+            <label class="field-label" for="taskBranch">目标分支 <span class="label-hint">可选</span></label>
+            <input id="taskBranch" class="mono-input" type="text" placeholder="feat/new-feature">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="taskPrompt">任务指令 <span class="label-hint">描述目标与验收标准</span></label>
+          <textarea id="taskPrompt" rows="5" placeholder="描述希望 Agent 完成的功能、约束条件以及需要运行的测试…"></textarea>
+        </div>
+        <div class="field preset-field">
+          <div class="field-label">预置指令模板</div>
+          <div id="taskPresetBtns" class="preset-chips">
+            <button type="button" class="chip" data-preset="定位并修复当前项目中最关键的一处缺陷，先补充可复现失败的单元测试，再修改实现并跑通完整测试套件，最后说明根因。">修复线上缺陷</button>
+            <button type="button" class="chip" data-preset="梳理当前分支的核心业务逻辑，补齐边界条件与异常路径的单元测试，确保覆盖率提升且原有测试全部通过。">补齐单元测试</button>
+            <button type="button" class="chip" data-preset="在不改变外部行为的前提下重构当前模块，消除重复代码并收紧类型定义，运行 lint 与测试验证兼容性。">安全重构模块</button>
+            <button type="button" class="chip" data-preset="阅读当前项目的核心模块与入口文件，更新 README 的快速开始、配置说明与典型用法，保持示例代码可直接运行。">更新项目文档</button>
+          </div>
+        </div>
+        <div id="taskModalHint" class="modal-hint">演示模式下会立即生成模拟会话，并在看板与监控视图中开始执行。</div>
+      </div>
+      <div class="modal-foot">
+        <button id="taskCancelBtn" type="button" class="btn btn-ghost">取消</button>
+        <button id="taskSubmitBtn" type="button" class="btn btn-primary"><svg class="icon"><use href="#i-play"/></svg>启动 Agent 任务</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cmdkModal" class="modal-backdrop cmdk-backdrop hidden">
+    <div class="modal modal-cmdk" role="dialog" aria-modal="true" aria-label="命令面板">
+      <div class="cmdk-input-row">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="cmdkInput" type="text" placeholder="搜索视图、操作或场景命令…" autocomplete="off">
+        <kbd>Esc</kbd>
+      </div>
+      <div id="cmdkList" class="cmdk-list">
+        <div class="cmdk-item active" data-cmd-idx="0"><div class="cmdk-item-title">前往审批收件箱</div><div class="cmdk-item-hint">视图</div></div>
+        <div class="cmdk-item" data-cmd-idx="1"><div class="cmdk-item-title">新建 Agent 任务</div><div class="cmdk-item-hint">N</div></div>
+        <div class="cmdk-item" data-cmd-idx="2"><div class="cmdk-item-title">切换深色 / 浅色主题</div><div class="cmdk-item-hint">T</div></div>
+      </div>
+      <div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 执行</span><span><kbd>Esc</kbd> 关闭</span></div>
+    </div>
+  </div>
+
+  <div id="helpModal" class="modal-backdrop hidden">
+    <div class="modal modal-help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-head">
+        <div><h2 id="helpTitle">快捷键与值更指南</h2><p>键盘优先处理审批流，让 10 个 Agent 像一个人一样顺手</p></div>
+        <button id="helpCloseBtn" type="button" class="icon-btn" aria-label="关闭帮助"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <h4 class="help-section-title">键盘快捷键</h4>
+        <div class="shortcut-grid">
+          <div class="shortcut-keys"><kbd>J</kbd> / <kbd>K</kbd></div><div>在审批队列中选择下一条 / 上一条</div>
+          <div class="shortcut-keys"><kbd>A</kbd></div><div>批准当前请求并放行 Agent</div>
+          <div class="shortcut-keys"><kbd>D</kbd></div><div>拒绝当前请求（可附带理由输入框内容）</div>
+          <div class="shortcut-keys"><kbd>N</kbd></div><div>新建 Agent 任务</div>
+          <div class="shortcut-keys"><kbd>Ctrl/Cmd+K</kbd></div><div>打开命令面板</div>
+          <div class="shortcut-keys"><kbd>O</kbd></div><div>打开当前选中会话的详情抽屉</div>
+          <div class="shortcut-keys"><kbd>M</kbd></div><div>切换演示模式 / 实时监控</div>
+          <div class="shortcut-keys"><kbd>T</kbd></div><div>切换深色 / 浅色主题</div>
+          <div class="shortcut-keys"><kbd>Esc</kbd></div><div>关闭弹窗或详情抽屉</div>
+          <div class="shortcut-keys"><kbd>?</kbd></div><div>打开本帮助面板</div>
+        </div>
+        <h4 class="help-section-title">工作模式与防烧穿</h4>
+        <div class="help-cards">
+          <div class="help-card"><strong>演示模式</strong><p>内置 6 个并行模拟会话，可直接体验代码 Diff 审批、Bash 权限、提问与重试风暴场景，无需安装外部依赖。</p></div>
+          <div class="help-card"><strong>实时监控</strong><p>启动 <code>node server.mjs</code> 并配置 Hook 后连接本机事件流。批准与拒绝通过双向 Hook 直接回传给 Claude Code。</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/state-machine.js"></script>
+  <script src="vendor/diff.js"></script>
+  <script src="simulator.js"></script>
+  <script src="views.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
